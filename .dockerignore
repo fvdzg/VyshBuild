@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/storage/
+**/*.db
+**/.vs/
+.git/
+tests/
+postman/
+README.md

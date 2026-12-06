@@ -1,0 +1,42 @@
+services:
+  file-storing:
+    build:
+      context: .
+      dockerfile: src/VyshBuild.FileStoring/Dockerfile
+    environment:
+      Storage__Path: /data/files
+    volumes:
+      - storing-data:/data
+    ports:
+      - "5001:8080"
+
+  file-analysis:
+    build:
+      context: .
+      dockerfile: src/VyshBuild.FileAnalysis/Dockerfile
+    environment:
+      ConnectionStrings__Analysis: "Data Source=/data/analysis.db"
+      Services__FileStoring__Url: "http://file-storing:8080"
+    volumes:
+      - analysis-data:/data
+    depends_on:
+      - file-storing
+    ports:
+      - "5002:8080"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: src/VyshBuild.Gateway/Dockerfile
+    environment:
+      Services__FileStoring__Url: "http://file-storing:8080"
+      Services__FileAnalysis__Url: "http://file-analysis:8080"
+    depends_on:
+      - file-storing
+      - file-analysis
+    ports:
+      - "5000:8080"
+
+volumes:
+  storing-data:
+  analysis-data:
