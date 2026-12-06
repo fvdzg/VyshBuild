@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ВышBuild</title>
+  <style>
+    :root {
+      --green: #1f9d55;
+      --red: #d64545;
+      --amber: #b45309;
+      --gray: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    header { background: #111827; color: #fff; padding: 16px 24px; }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; color: #9ca3af; font-size: 14px; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px; display: grid; gap: 24px; }
+    section { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+    button {
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .message { margin-top: 12px; padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+    .message.error { background: #fde8e8; color: #9b1c1c; }
+    .message.info { background: #e0edff; color: #1e3a8a; }
+    .summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+    .stat { padding: 8px 14px; border-radius: 8px; background: #f3f4f6; font-size: 14px; }
+    .stat.ok { color: var(--green); }
+    .stat.fail { color: var(--red); }
+    .cards { display: grid; gap: 12px; margin-top: 12px; }
+    .card {
+      border: 1px solid var(--border);
+      border-left: 6px solid var(--gray);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .card.ok { border-left-color: var(--green); }
+    .card.fail { border-left-color: var(--red); }
+    .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+    .badge { padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 600; }
+    .badge.ok { background: var(--green); }
+    .badge.fail { background: var(--red); }
+    .meta { margin: 4px 0 8px; color: var(--gray); font-size: 13px; word-break: break-word; }
+    .checks { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+    .checks li { display: flex; gap: 8px; padding: 3px 0; }
+    .mark { width: 16px; flex: none; font-weight: 700; }
+    .mark.pass { color: var(--green); }
+    .mark.fail { color: var(--red); }
+    .mark.warn { color: var(--amber); }
+    .check-msg { color: var(--gray); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ВышBuild</h1>
+    <p>Если зелёное — можно спать</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Сдать работу</h2>
+      <form id="submit-form">
+        <input name="studentName" placeholder="Студент" required>
+        <input name="assignmentId" placeholder="Задание (например, hw-1)" required>
+        <input name="file" type="file" required>
+        <button type="submit">Отправить на проверку</button>
+      </form>
+      <div id="submit-result"></div>
+    </section>
+
+    <section>
+      <h2>Отчёты по заданию</h2>
+      <form id="load-form">
+        <input id="assignment-id" placeholder="Задание (например, hw-1)" required>
+        <button type="submit">Показать</button>
+      </form>
+      <div id="reports"></div>
+    </section>
+  </main>
+
+  <script>
+    const el = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+
+    const showMessage = (target, kind, text) => {
+      target.replaceChildren(el('div', 'message ' + kind, text));
+    };
+
+    const readError = async (response) => {
+      try {
+        const body = await response.json();
+        const details = body.details ? ' ' + body.details : '';
+        return `${body.error}${details} (сервис: ${body.service ?? 'неизвестно'})`;
+      } catch {
+        return `Ошибка ${response.status}`;
+      }
+    };
+
+    const renderCheck = (check) => {
+      const kind = check.passed ? 'pass' : (check.required ? 'fail' : 'warn');
+      const symbol = check.passed ? '✓' : (check.required ? '✗' : '!');
+      const item = el('li');
+      item.append(
+        el('span', 'mark ' + kind, symbol),
+        el('span', '', check.name + ': '),
+        el('span', 'check-msg', check.message)
+      );
+      return item;
+    };
+
+    const renderReport = (report) => {
+      const kind = report.isSuccessful ? 'ok' : 'fail';
+      const card = el('div', 'card ' + kind);
+
+      const head = el('div', 'card-head');
+      head.append(
+        el('strong', '', report.studentName),
+        el('span', 'badge ' + kind, report.isSuccessful ? 'Собралось' : 'Не собралось')
+      );
+
+      const submittedAt = new Date(report.submittedAt).toLocaleString('ru-RU');
+      const meta = el('div', 'meta', `${report.assignmentId} · ${report.fileName} · сдано ${submittedAt}`);
+
+      const list = el('ul', 'checks');
+      report.checks.forEach((check) => list.appendChild(renderCheck(check)));
+
+      card.append(head, meta, list);
+      return card;
+    };
+
+    const loadReports = async () => {
+      const output = document.getElementById('reports');
+      const assignmentId = document.getElementById('assignment-id').value.trim();
+      if (!assignmentId) {
+        showMessage(output, 'error', 'Введите задание.');
+        return;
+      }
+
+      try {
+        const response = await fetch(`/assignments/${encodeURIComponent(assignmentId)}/reports`);
+        if (!response.ok) {
+          showMessage(output, 'error', await readError(response));
+          return;
+        }
+
+        const data = await response.json();
+
+        const summary = el('div', 'summary');
+        summary.append(
+          el('div', 'stat', `Всего: ${data.total}`),
+          el('div', 'stat ok', `Собралось: ${data.successful}`),
+          el('div', 'stat fail', `Не собралось: ${data.failed}`)
+        );
+
+        const cards = el('div', 'cards');
+        data.reports.forEach((report) => cards.appendChild(renderReport(report)));
+
+        output.replaceChildren(summary, cards);
+        if (data.total === 0) {
+          output.appendChild(el('div', 'message info', 'По этому заданию пока нет сдач.'));
+        }
+      } catch {
+        showMessage(output, 'error', 'Не удалось связаться с Gateway.');
+      }
+    };
+
+    document.getElementById('submit-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const result = document.getElementById('submit-result');
+      showMessage(result, 'info', 'Отправка и проверка...');
+
+      try {
+        const response = await fetch('/submissions', {
+          method: 'POST',
+          body: new FormData(event.target)
+        });
+
+        if (!response.ok) {
+          showMessage(result, 'error', await readError(response));
+          return;
+        }
+
+        const data = await response.json();
+        result.replaceChildren(el('div', 'cards', undefined));
+        result.firstChild.appendChild(renderReport(data.report));
+
+        document.getElementById('assignment-id').value = data.report.assignmentId;
+        loadReports();
+      } catch {
+        showMessage(result, 'error', 'Не удалось связаться с Gateway.');
+      }
+    });
+
+    document.getElementById('load-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      loadReports();
+    });
+  </script>
+</body>
+</html>
