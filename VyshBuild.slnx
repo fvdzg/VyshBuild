@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VyshBuild.Contracts/VyshBuild.Contracts.csproj" />
+    <Project Path="src/VyshBuild.FileAnalysis/VyshBuild.FileAnalysis.csproj" />
+    <Project Path="src/VyshBuild.FileStoring/VyshBuild.FileStoring.csproj" />
+    <Project Path="src/VyshBuild.Gateway/VyshBuild.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VyshBuild.Tests/VyshBuild.Tests.csproj" />
+  </Folder>
+</Solution>
